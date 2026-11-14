@@ -201,6 +201,8 @@ To set it up by hand instead (for example LM Studio, or a server with special se
 | **Send only the tools each request needs** | Tools | Keeps requests small and fast. Leave it on. |
 | **Web search engine** | Tools | DuckDuckGo or Bing, for when Tootsy searches the web. |
 | **History search / DevTools-level tools** | Tools | Extra abilities that stay off until you turn them on. |
+| **Other computers** | Other computers | Name this computer, let your other computers run tiles here, and see what each one offers. See [2.5.6](#256-run-a-tile-on-another-computer). |
+| **T4B desktop app** | T4B desktop app | Let the T4B desktop app run the tiles you mark. See [2.5.8](#258-let-t4b-run-your-tiles). |
 | **Backup** | Backup | Export or import all your settings, or just your apps. |
 | **Embedding model / folders** | Files | Needed for questions about your own documents. |
 
@@ -301,7 +303,7 @@ Each prompt tile has:
 - **Run automatically**: repeats it on a schedule (every hour, every day and so on). Scheduled prompts run in the background while Chrome is open. Each result is saved as a chat and shown as a desktop notification.
 - **Runs on**: shown for a scheduled tile when My apps sync is on. Sync puts the tile on all your computers, so choose the one that runs it on schedule, or **Every computer** if each should run it separately. A new schedule starts on the computer where you set it. A schedule made before this setting stays on **Every computer** until you change it. Give each computer its own name in Settings → **Other computers** so they're easy to tell apart.
 
-Right-click a prompt tile for **Run**, **Edit before sending**, **Schedule…** and **Copy prompt**. Every scheduled prompt is also listed in settings under **Scheduled prompts**, where you can change how often it runs and, with My apps sync on, which computer runs it.
+Right-click a prompt tile for **Run**, **Edit before sending**, **Schedule…** and **Copy prompt**. When another of your computers accepts tiles, the menu also has **📡 Run on…** and **⏰ Schedule on…** ([2.5.6](#256-run-a-tile-on-another-computer), [2.5.7](#257-schedule-a-tile-on-another-computer)). Every scheduled prompt is also listed in settings under **Scheduled prompts**, where you can change how often it runs and, with My apps sync on, which computer runs it.
 
 #### 2.5.1 Fill-in blanks
 
@@ -716,6 +718,8 @@ Put your daily sites and prompt tiles in My apps, group them into folders (*Morn
 | **Service checks** | A scheduled watch on the status page: notified only when a service changes state. |
 | **Morning routine** | One [chained tile](#255-call-and-chain-prompt-tiles): check the status page → summarise it for the team → draft the email. One tap, three steps, each using the answer before. |
 | **Reports from anywhere** | Mark *Weekly KPIs* on the office PC that's signed in to the intranet; from home, **Run on… ▸ Office PC** and the numbers come back in your chat ([how](#256-run-a-tile-on-another-computer)). |
+| **Reports that don't wait for you** | **⏰ Schedule on… ▸ Office PC**, every Monday at 8:00. The office PC runs it from its own clock while Chrome is open there, even if your laptop is off, and you get a notification after each run ([how](#257-schedule-a-tile-on-another-computer)). |
+| **One chain, two computers** | A [chain](#255-call-and-chain-prompt-tiles) starts here, then a **Then run** step runs on the office PC, which can reach the intranet. The next step runs back here and turns `{{previous}}` into a summary for your team. |
 | **Phishing protection** | Every page is [scanned before Tootsy acts](#2102-scan-pages-before-acting): a fake sign-in page gets a warning and an approval chip, and scheduled runs don't touch it. |
 | **Governance** | Lock the AI server, allow only approved endpoints, keep payroll and admin consoles protected, and turn off hands-free runs if needed, all from the admin console. |
 
@@ -927,7 +931,7 @@ On **Windows** you can set the same keys in the registry under `HKLM\Software\Po
 | `lockedSettings` | Settings from `settings` that always apply and can't be changed: `endpoint`, `apiKey`, `selectedModel`, `provider`, `contextWindow`, `customInstructions`, `protectedSites`, `askSites`, `trustedSites`, `siteGuard`, `pageGuard`, `automationMode`, `toolRouting`, `enableHistory`, `enableDevtools`, `searchEngine`, `emailClient`, `sessionPerTab`, `voiceAutoSend`, `embedModel`, `uiLanguage`, `redactCloud`, `redactTerms`, `suggestChips`, and the security hardening switches `secPageScan`, `secScanAI`, `secScanModel`, `secBlockImages`, `secStripHidden`, `secOutboundGuard`, `secScanFiles`, `secConfirmMemory`, `secMaxSteps`, `secSubsSafe`, `secBackupNoKeys`, `secReadOnlyBackground`, `secLogNoValues`, `secChatRetentionDays`, `secNoReadProtected`, `secRequireSources`. |
 | `allowedEndpoints` | AI servers Tootsy may use, by host name. A request to anything else is refused with a clear message. |
 | `allowHandsFree` | `false` turns off automation mode, hands-free tiles and scheduled background runs. |
-| `allowRemoteRuns` | `false`: this computer never runs tiles started from the user's other computers (Settings → Other computers is locked off). |
+| `allowRemoteRuns` | `false`: this computer never runs tiles started or scheduled from the user's other computers (Settings → Other computers is locked off, and schedules already here pause). |
 
 Changes take effect within seconds of Chrome receiving the policy. Users with the extension open see the locked sections update in place.
 
@@ -955,6 +959,7 @@ This suits teams, schools and clubs: one person maintains the file, and everyone
 | Long pages get cut off (Ollama) | Use `http://localhost:11434` rather than `.../v1`, and leave **Context window** on Auto. |
 | "Cannot access this page" | Chrome doesn't let extensions read its own pages (`chrome://…`) or the Web Store. Try on a normal website. |
 | The microphone doesn't work | Click the mic again. Tootsy opens a small tab where Chrome asks for microphone access. Allow it, then return to the panel. |
+| A run on another computer stays on **Sent** | Chrome sync decides when a request arrives, so it can take several minutes. After 5 minutes the card says when that computer was last heard from; a time from long ago usually means Chrome is closed there or sync isn't reaching it. A request expires after 30 minutes. If the time matters, [schedule it](#257-schedule-a-tile-on-another-computer) instead. |
 | A scheduled prompt didn't run | Scheduled prompts run only while Chrome is open. Check the times in Settings → **Scheduled prompts**, and with My apps sync on, check which computer it's set to run on. |
 | A schedule on another computer didn't run | Chrome must be open there at that time. Check Settings → **Scheduled on your computers** for the reason, and allow at least 30 minutes for a new schedule to arrive. |
 | A scheduled prompt runs on more than one computer | With My apps sync on, set **Runs on** to one computer, in the tile's editor or in Settings → **Scheduled prompts**. |
@@ -973,6 +978,7 @@ This suits teams, schools and clubs: one person maintains the file, and everyone
 - Settings, chats, notes, files and the action log are stored in your browser profile. Settings → Security hardening can delete old chats for you and leaves API keys out of backups by default.
 - An app list you subscribe to (or your organization sets) is fetched from that address with your normal sign-in, the same way your browser would open it.
 - Email drafts open in the mail service you chose; the draft's text travels in the link to that service. **Sync across computers**, if you turn it on, copies only your My apps list (names, links, prompts, folders; no images) through your own Chrome sync.
+- **Your other computers**, if you run or schedule a tile on one, get the request through your own Chrome sync, not through Tootsy. It holds the tile's id and name, your answers to its questions, the page address and times you chose, and the computer names. A short summary of the result comes back the same way. The instructions and the full result stay on each computer.
 - The full policy is in the [privacy policy](https://github.com/rbughao/tootsy/blob/main/PRIVACY.md).
 
 ---
