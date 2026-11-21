@@ -34,6 +34,7 @@ Tootsy doesn't come with its own AI. You connect it to a model you choose: one r
    - [Watch a page for changes](#253-watch-a-page-for-changes)
    - [Email drafts](#254-email-drafts)
    - [Call and chain prompt tiles](#255-call-and-chain-prompt-tiles)
+   - [Smart chains: run only if, try again, run instead](#smart-chains-run-only-if-try-again-run-instead)
    - [Run a tile on another computer](#256-run-a-tile-on-another-computer)
    - [Schedule a tile on another computer](#257-schedule-a-tile-on-another-computer)
    - [Let T4B run your tiles](#258-let-t4b-run-your-tiles)
@@ -385,6 +386,35 @@ Build small prompt tiles once, then reuse them.
 </p>
 
 Exported app files and starter packs keep chains: the steps are saved by name and linked up again when imported.
+
+##### Smart chains: run only if, try again, run instead
+
+A step in **Then run** can decide whether to run, and what to do when it fails. Tap **⋯** on the step:
+
+- **Run only if** the answer before…
+  - **contains…** or **doesn't contain…** some words (capital letters don't matter);
+  - **has a number below…** or **above…** a value: Tootsy uses the first number in the answer before, such as *Score 62*;
+  - or **the AI says yes to…** a question you write, such as *Is anything broken?* Tootsy asks your AI that one question about the answer before, as a short extra request, and runs the step only on a yes.
+- **If it fails, try again** once, 2 or 3 times, 1 to 30 minutes apart. This is for scheduled runs and steps on your other computers; when you start a chain yourself, a failed step stops and offers **Run step N** as before.
+- **If it still fails, run instead** another tile, such as *Email me*. Its answer becomes the next step's `{{previous}}` and the chain goes on.
+
+<p align="center">
+  <img src="images/chain-step-options.png" alt="Step 3, Alert me: Run only if it has a number below 70; if it fails try again 2 times, 10 minutes apart; if it still fails run Email me instead" width="300">
+  <img src="images/chain-conditions.png" alt="The Then run list: Alert me shows Only if a number is below 70, try again 2 times 10 minutes apart, if it fails: Email me" width="300">
+</p>
+
+A skipped step always says why in the chat, so you can tell *skipped* from *broken*, and the chain's last line counts it: *2 of 3 steps ran · 1 skipped*.
+
+<p align="center">
+  <img src="images/chain-skipped.png" alt="A chain in the chat: step 3, Alert me, skipped because the number (81) wasn't below 70, and Finished Morning check, 2 of 3 steps ran, 1 skipped" width="280">
+  <img src="images/chain-fallback.png" alt="Step 3, Alert me, failed with an error; Email me ran instead and the chain finished, 3 of 3 steps" width="280">
+</p>
+
+- **A skipped tile takes its own steps with it.** If the step is a tile with its own Then run list, those steps are skipped too.
+- **A fallback counts as a step** toward the limit of 10, and it runs only its own instruction, not its own Then run list.
+- **Scheduled runs follow the same rules**, and the saved chat says which steps were skipped, retried or replaced. A retry keeps Chrome's background worker awake while it waits.
+- **Steps on another computer** can have conditions too; they're checked on this computer before the step is sent.
+- **Exported files keep the options**, saved by name. An older Tootsy that imports them ignores them and runs every step; the file notes that it needs 1.22 or later.
 
 #### 2.5.6 Run a tile on another computer
 
@@ -1045,6 +1075,7 @@ This suits teams, schools and clubs: one person maintains the file, and everyone
 | Long pages get cut off (Ollama) | Use `http://localhost:11434` rather than `.../v1`, and leave **Context window** on Auto. |
 | "Cannot access this page" | Chrome doesn't let extensions read its own pages (`chrome://…`) or the Web Store. Try on a normal website. |
 | The microphone doesn't work | Click the mic again. Tootsy opens a small tab where Chrome asks for microphone access. Allow it, then return to the panel. |
+| A chain step was skipped when it shouldn't be | The chat says why. For *a number below/above*, Tootsy uses the **first** number in the answer before; ask that step's tile to start its answer with the number. For *the AI says yes to*, make the question one a yes or no answers. |
 | History has no chart, or misses some runs | The chart needs **Track a number** (⋯ → Edit…), and the word must come right before the number in the answer, such as *Score 62*. Ask for it in the instruction (“start with Score: and the number”). A run on another computer is kept in that computer's history. |
 | A tile’s answer didn’t arrive in Slack, Teams or a sheet | Settings → **Destinations** shows why next to each one; tap **Send test**. A 404 usually means the webhook or workflow was deleted: make a new one and paste its address. For a sheet, check the script is deployed as a web app with access for *Anyone*. |
 | A run on another computer stays on **Sent** | Chrome sync decides when a request arrives, so it can take several minutes. After 5 minutes the card says when that computer was last heard from; a time from long ago usually means Chrome is closed there or sync isn't reaching it. A request expires after 30 minutes. If the time matters, [schedule it](#257-schedule-a-tile-on-another-computer) instead. |
