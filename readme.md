@@ -38,6 +38,7 @@ Tootsy doesn't come with its own AI. You connect it to a model you choose: one r
    - [Schedule a tile on another computer](#257-schedule-a-tile-on-another-computer)
    - [Let T4B run your tiles](#258-let-t4b-run-your-tiles)
    - [Send a tile’s answer to Slack, Teams or a sheet](#259-send-a-tiles-answer-to-slack-teams-or-a-sheet)
+   - [See a tile’s history and trends](#2510-see-a-tiles-history-and-trends)
    - [Talk to Tootsy](#26-talk-to-tootsy)
    - [Ask about your own files](#27-ask-about-your-own-files)
    - [See where an answer came from](#271-see-where-an-answer-came-from)
@@ -203,6 +204,7 @@ To set it up by hand instead (for example LM Studio, or a server with special se
 | **Web search engine** | Tools | DuckDuckGo or Bing, for when Tootsy searches the web. |
 | **History search / DevTools-level tools** | Tools | Extra abilities that stay off until you turn them on. |
 | **Other computers** | Other computers | Name this computer, let your other computers run tiles here, and see what each one offers. See [2.5.6](#256-run-a-tile-on-another-computer). |
+| **History** | ⋯ → History | A prompt tile’s runs on this computer, the number it tracks as a chart, and what changed between its last two answers. See [2.5.10](#2510-see-a-tiles-history-and-trends). |
 | **Destinations** | Destinations | Slack or Teams channels, Google Sheets and webhooks a tile can send its answer to. See [2.5.9](#259-send-a-tiles-answer-to-slack-teams-or-a-sheet). |
 | **T4B desktop app** | T4B desktop app | Let the T4B desktop app run the tiles you mark. See [2.5.8](#258-let-t4b-run-your-tiles). |
 | **Backup** | Backup | Export or import all your settings, or just your apps. |
@@ -507,6 +509,37 @@ Each run adds a row: the time, the tile, the computer and the answer. Anyone who
 - **Privacy masking applies.** With masking on, email addresses, phone and card numbers and your private words are replaced with placeholders in what's sent, just as they are for a cloud AI.
 - **Long answers are shortened** to fit: about 12,000 characters for Slack and 20,000 for Teams and webhooks.
 - **Your organization** can turn this off or limit it to certain sites (`allowDestinations`, `allowedDestinations`, see [3.4](#34-for-it-manage-tootsy-with-browser-policy)).
+
+#### 2.5.10 See a tile’s history and trends
+
+Every run of a prompt tile is kept on this computer: when you tap it, when it runs on its schedule, when it's a chain, and when another of your computers or T4B starts it here. Right-click the tile (or tap ⋯) → **📈 History** to see them.
+
+**Track a number.** If the answer has a number you care about, such as a page speed score or last week's revenue, open the tile (⋯ → Edit…) and type the word that comes before it under **Track a number**, for example *score* or *revenue*. Tootsy reads the number after that word in each answer (Score 62 → 62).
+
+<p align="center">
+  <img src="images/history-track.png" alt="Track a number, optional, with score typed in, and the hint: Tootsy reads the number after this word in each answer and charts it under History" width="380">
+</p>
+
+After each run, the chat says how the number moved, such as **📈 Score 62 (was 71)**, and so does the notification for a scheduled run.
+
+<p align="center">
+  <img src="images/history-trend.png" alt="Two runs of Pagespeed in the chat, each followed by a note: Score 71, then Score 62 (was 71)" width="300">
+</p>
+
+**The History page** opens in a tab:
+- **The latest number**, the highest and lowest, and how many runs finished or failed.
+- **A chart** of the number over the last 4 weeks, 12 weeks or 6 months. Point at a run to see it, and click it to open its chat in the side panel. A failed run is marked ⚠ and breaks the line.
+- **Runs:** each run with its time, number, the first line of the answer, how it started (in the panel, on its schedule, or asked from another computer) and **Open chat**.
+- **What changed:** the latest answer next to the one before, with removed lines in red and added lines in green.
+
+<p align="center">
+  <img src="images/history-page.png" alt="The History page for Pagespeed: latest score 64, highest 88, 13 runs, a line chart of the score over 12 weeks with a failed run marked, the list of runs, and what changed between the last two answers" width="700">
+</p>
+
+- **Only on this computer.** History is kept in your browser for 180 days, up to 500 runs per tile. It isn't synced, backed up or sent anywhere. A run on another computer is kept in that computer's history.
+- **Short:** each run keeps the first 2,000 characters of its answer; the full answer stays in its saved chat.
+- **Clear this tile's history** at the bottom of the page removes its runs. Their saved chats stay.
+- A tile with no number to track still has its runs and **What changed**.
 
 ### 2.6 Talk to Tootsy
 
@@ -1012,6 +1045,7 @@ This suits teams, schools and clubs: one person maintains the file, and everyone
 | Long pages get cut off (Ollama) | Use `http://localhost:11434` rather than `.../v1`, and leave **Context window** on Auto. |
 | "Cannot access this page" | Chrome doesn't let extensions read its own pages (`chrome://…`) or the Web Store. Try on a normal website. |
 | The microphone doesn't work | Click the mic again. Tootsy opens a small tab where Chrome asks for microphone access. Allow it, then return to the panel. |
+| History has no chart, or misses some runs | The chart needs **Track a number** (⋯ → Edit…), and the word must come right before the number in the answer, such as *Score 62*. Ask for it in the instruction (“start with Score: and the number”). A run on another computer is kept in that computer's history. |
 | A tile’s answer didn’t arrive in Slack, Teams or a sheet | Settings → **Destinations** shows why next to each one; tap **Send test**. A 404 usually means the webhook or workflow was deleted: make a new one and paste its address. For a sheet, check the script is deployed as a web app with access for *Anyone*. |
 | A run on another computer stays on **Sent** | Chrome sync decides when a request arrives, so it can take several minutes. After 5 minutes the card says when that computer was last heard from; a time from long ago usually means Chrome is closed there or sync isn't reaching it. A request expires after 30 minutes. If the time matters, [schedule it](#257-schedule-a-tile-on-another-computer) instead. |
 | A scheduled prompt didn't run | Scheduled prompts run only while Chrome is open. Check the times in Settings → **Scheduled prompts**, and with My apps sync on, check which computer it's set to run on. |
@@ -1032,6 +1066,7 @@ This suits teams, schools and clubs: one person maintains the file, and everyone
 - Settings, chats, notes, files and the action log are stored in your browser profile. Settings → Security hardening can delete old chats for you and leaves API keys out of backups by default.
 - An app list you subscribe to (or your organization sets) is fetched from that address with your normal sign-in, the same way your browser would open it.
 - Email drafts open in the mail service you chose; the draft's text travels in the link to that service. **Sync across computers**, if you turn it on, copies only your My apps list (names, links, prompts, folders; no images) through your own Chrome sync.
+- **Run history** stays on this computer: each prompt tile run's time, result, tracked number and the first 2,000 characters of its answer, for 180 days. Nothing is synced or sent.
 - **Destinations**, if you add one, get a tile's answer after each run: the Slack or Teams channel, Google Sheet or webhook address you chose, and nothing else. Tootsy never sends there on its own.
 - **Your other computers**, if you run or schedule a tile on one, get the request through your own Chrome sync, not through Tootsy. It holds the tile's id and name, your answers to its questions, the page address and times you chose, and the computer names. A short summary of the result comes back the same way. The instructions and the full result stay on each computer.
 - The full policy is in the [privacy policy](https://github.com/rbughao/tootsy/blob/main/PRIVACY.md).
