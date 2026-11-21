@@ -37,6 +37,7 @@ Tootsy doesn't come with its own AI. You connect it to a model you choose: one r
    - [Run a tile on another computer](#256-run-a-tile-on-another-computer)
    - [Schedule a tile on another computer](#257-schedule-a-tile-on-another-computer)
    - [Let T4B run your tiles](#258-let-t4b-run-your-tiles)
+   - [Send a tile’s answer to Slack, Teams or a sheet](#259-send-a-tiles-answer-to-slack-teams-or-a-sheet)
    - [Talk to Tootsy](#26-talk-to-tootsy)
    - [Ask about your own files](#27-ask-about-your-own-files)
    - [See where an answer came from](#271-see-where-an-answer-came-from)
@@ -202,6 +203,7 @@ To set it up by hand instead (for example LM Studio, or a server with special se
 | **Web search engine** | Tools | DuckDuckGo or Bing, for when Tootsy searches the web. |
 | **History search / DevTools-level tools** | Tools | Extra abilities that stay off until you turn them on. |
 | **Other computers** | Other computers | Name this computer, let your other computers run tiles here, and see what each one offers. See [2.5.6](#256-run-a-tile-on-another-computer). |
+| **Destinations** | Destinations | Slack or Teams channels, Google Sheets and webhooks a tile can send its answer to. See [2.5.9](#259-send-a-tiles-answer-to-slack-teams-or-a-sheet). |
 | **T4B desktop app** | T4B desktop app | Let the T4B desktop app run the tiles you mark. See [2.5.8](#258-let-t4b-run-your-tiles). |
 | **Backup** | Backup | Export or import all your settings, or just your apps. |
 | **Embedding model / folders** | Files | Needed for questions about your own documents. |
@@ -456,6 +458,55 @@ You can also say *"run Pagespeed on RoDell every day at 9"*. Tootsy asks you to 
 - **Private:** T4B and Tootsy talk directly on this computer (`127.0.0.1`), never through the internet. T4B only accepts this extension, with your pairing code; making a new code in T4B disconnects the old one.
 - **Safe by design:** T4B can only name a tile you marked, plus answers to its questions; never free text. T4B asks you before each run, each run happens once, and up to 20 runs an hour (shared with runs from your other computers). Your organization's setting for runs from other computers (`allowRemoteRuns`) covers this too.
 - **Not connecting?** Both must be open: T4B, and Chrome with this profile. Check the port matches in both (47821 unless you changed it), and paste the code again if Tootsy says it was not accepted.
+
+#### 2.5.9 Send a tile’s answer to Slack, Teams or a sheet
+
+A tile can send its answer somewhere your team will see it: a Slack or Microsoft Teams channel, a row in a Google Sheet, or any webhook. It works for every run of that tile: when you tap it, when it runs on a schedule, and when another of your computers (or T4B) starts it, in which case the computer that runs it does the sending. For a chain, the first tile's choice sends the last step's answer.
+
+**1. Add a destination.** Settings → **Destinations** → **＋ Add a destination**. Pick where, give it a name such as *#marketing*, and paste the address:
+- **Slack:** in Slack, Apps → *Incoming Webhooks* → *Add to a channel*, then copy the webhook address (it starts with `https://hooks.slack.com/`).
+- **Teams:** in the channel, ⋯ → *Workflows* → *Send webhook alerts to a channel*, then copy the address the workflow gives you.
+- **Google Sheets:** add the script below to your sheet, then copy its web app address.
+- **Webhook:** any `https://` address. Tootsy sends a JSON POST with `tile`, `ranOn`, `at` and `text`, plus any headers you add (for example `Authorization: Bearer …`).
+
+Tap **Send test** to check it before you save.
+
+<p align="center">
+  <img src="images/destinations-add.png" alt="Add a destination: Where (Slack, Teams, Google Sheets or Webhook), Name, Webhook address, Send test, and a note that only a tile’s answer is sent" width="300">
+</p>
+
+**2. Pick it on a tile.** Open the tile (⋯ → Edit…) and, under **Then send to**, tap the destinations you want. Choose **Every run**, or **Only when the answer changes** so a repeat answer isn't sent again.
+
+<p align="center">
+  <img src="images/destinations-editor.png" alt="The tile editor: Run automatically every week, and Then send to with #marketing (Slack) and KPI log (Google Sheets) picked, IT channel (Teams) not picked, and Every run" width="280">
+  <img src="images/destinations-settings.png" alt="Settings, Destinations: #marketing, KPI log and IT channel, each with Send test; IT channel couldn't send: 404 Not Found" width="280">
+</p>
+
+After each run, the chat (or the saved chat, for a background run) says where the answer went. If a destination fails, it says why, and Settings → **Destinations** shows the last result for each one.
+
+<p align="center">
+  <img src="images/destinations-sent.png" alt="A tile's answer in the chat, then Sent to #marketing (Slack) and KPI log (Google Sheets), and a warning that IT channel (Teams) answered 404 Not Found" width="300">
+</p>
+
+**The Google Sheets script.** In your sheet: Extensions → **Apps Script**, replace the code with this, then **Deploy** → **New deployment** → type **Web app**, *Execute as:* Me, *Who has access:* Anyone → **Deploy**, and copy the web app address (it ends in `/exec`):
+
+```js
+function doPost(e) {
+  const data = JSON.parse(e.postData.contents);
+  SpreadsheetApp.getActiveSpreadsheet().getActiveSheet()
+    .appendRow([new Date(data.at), data.tile, data.ranOn, data.text]);
+  return ContentService.createTextOutput('ok');
+}
+```
+
+Each run adds a row: the time, the tile, the computer and the answer. Anyone who has that address can add rows, so keep it as private as a password.
+
+- **Only what you set up.** The AI never sees these addresses and can't add one, choose one or send anywhere else: there's no tool for it. Only a tile's answer is sent, after the run, never the page or your chat.
+- **Every send is logged** in the action log, with the site only, not the private part of the address.
+- **Addresses stay on this computer.** They aren't synced, aren't in exported app files, and are left out of backups when **Leave API keys and destination addresses out of backups** is on (Settings → Security hardening). With My apps sync on, a tile's choice travels, but each computer only sends to destinations added on that computer.
+- **Privacy masking applies.** With masking on, email addresses, phone and card numbers and your private words are replaced with placeholders in what's sent, just as they are for a cloud AI.
+- **Long answers are shortened** to fit: about 12,000 characters for Slack and 20,000 for Teams and webhooks.
+- **Your organization** can turn this off or limit it to certain sites (`allowDestinations`, `allowedDestinations`, see [3.4](#34-for-it-manage-tootsy-with-browser-policy)).
 
 ### 2.6 Talk to Tootsy
 
@@ -931,6 +982,8 @@ On **Windows** you can set the same keys in the registry under `HKLM\Software\Po
 | `lockedSettings` | Settings from `settings` that always apply and can't be changed: `endpoint`, `apiKey`, `selectedModel`, `provider`, `contextWindow`, `customInstructions`, `protectedSites`, `askSites`, `trustedSites`, `siteGuard`, `pageGuard`, `automationMode`, `toolRouting`, `enableHistory`, `enableDevtools`, `searchEngine`, `emailClient`, `sessionPerTab`, `voiceAutoSend`, `embedModel`, `uiLanguage`, `redactCloud`, `redactTerms`, `suggestChips`, and the security hardening switches `secPageScan`, `secScanAI`, `secScanModel`, `secBlockImages`, `secStripHidden`, `secOutboundGuard`, `secScanFiles`, `secConfirmMemory`, `secMaxSteps`, `secSubsSafe`, `secBackupNoKeys`, `secReadOnlyBackground`, `secLogNoValues`, `secChatRetentionDays`, `secNoReadProtected`, `secRequireSources`. |
 | `allowedEndpoints` | AI servers Tootsy may use, by host name. A request to anything else is refused with a clear message. |
 | `allowHandsFree` | `false` turns off automation mode, hands-free tiles and scheduled background runs. |
+| `allowDestinations` | `false`: tiles can't send their answers to Slack, Teams, Google Sheets or webhooks (Settings → Destinations is off). |
+| `allowedDestinations` | A list of sites, such as `hooks.slack.com` or `acme.example` (subdomains included). Destinations anywhere else are refused. |
 | `allowRemoteRuns` | `false`: this computer never runs tiles started or scheduled from the user's other computers (Settings → Other computers is locked off, and schedules already here pause). |
 
 Changes take effect within seconds of Chrome receiving the policy. Users with the extension open see the locked sections update in place.
@@ -959,6 +1012,7 @@ This suits teams, schools and clubs: one person maintains the file, and everyone
 | Long pages get cut off (Ollama) | Use `http://localhost:11434` rather than `.../v1`, and leave **Context window** on Auto. |
 | "Cannot access this page" | Chrome doesn't let extensions read its own pages (`chrome://…`) or the Web Store. Try on a normal website. |
 | The microphone doesn't work | Click the mic again. Tootsy opens a small tab where Chrome asks for microphone access. Allow it, then return to the panel. |
+| A tile’s answer didn’t arrive in Slack, Teams or a sheet | Settings → **Destinations** shows why next to each one; tap **Send test**. A 404 usually means the webhook or workflow was deleted: make a new one and paste its address. For a sheet, check the script is deployed as a web app with access for *Anyone*. |
 | A run on another computer stays on **Sent** | Chrome sync decides when a request arrives, so it can take several minutes. After 5 minutes the card says when that computer was last heard from; a time from long ago usually means Chrome is closed there or sync isn't reaching it. A request expires after 30 minutes. If the time matters, [schedule it](#257-schedule-a-tile-on-another-computer) instead. |
 | A scheduled prompt didn't run | Scheduled prompts run only while Chrome is open. Check the times in Settings → **Scheduled prompts**, and with My apps sync on, check which computer it's set to run on. |
 | A schedule on another computer didn't run | Chrome must be open there at that time. Check Settings → **Scheduled on your computers** for the reason, and allow at least 30 minutes for a new schedule to arrive. |
@@ -978,6 +1032,7 @@ This suits teams, schools and clubs: one person maintains the file, and everyone
 - Settings, chats, notes, files and the action log are stored in your browser profile. Settings → Security hardening can delete old chats for you and leaves API keys out of backups by default.
 - An app list you subscribe to (or your organization sets) is fetched from that address with your normal sign-in, the same way your browser would open it.
 - Email drafts open in the mail service you chose; the draft's text travels in the link to that service. **Sync across computers**, if you turn it on, copies only your My apps list (names, links, prompts, folders; no images) through your own Chrome sync.
+- **Destinations**, if you add one, get a tile's answer after each run: the Slack or Teams channel, Google Sheet or webhook address you chose, and nothing else. Tootsy never sends there on its own.
 - **Your other computers**, if you run or schedule a tile on one, get the request through your own Chrome sync, not through Tootsy. It holds the tile's id and name, your answers to its questions, the page address and times you chose, and the computer names. A short summary of the result comes back the same way. The instructions and the full result stay on each computer.
 - The full policy is in the [privacy policy](https://github.com/rbughao/tootsy/blob/main/PRIVACY.md).
 
