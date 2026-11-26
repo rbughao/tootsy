@@ -40,6 +40,7 @@ Tootsy doesn't come with its own AI. You connect it to a model you choose: one r
    - [Let T4B run your tiles](#258-let-t4b-run-your-tiles)
    - [Send a tile’s answer to Slack, Teams or a sheet](#259-send-a-tiles-answer-to-slack-teams-or-a-sheet)
    - [See a tile’s history and trends](#2510-see-a-tiles-history-and-trends)
+   - [Send links to your phone](#2511-send-links-to-your-phone)
    - [Talk to Tootsy](#26-talk-to-tootsy)
    - [Ask about your own files](#27-ask-about-your-own-files)
    - [See where an answer came from](#271-see-where-an-answer-came-from)
@@ -571,6 +572,17 @@ After each run, the chat says how the number moved, such as **📈 Score 62 (was
 - **Clear this tile's history** at the bottom of the page removes its runs. Their saved chats stay.
 - A tile with no number to track still has its runs and **What changed**.
 
+#### 2.5.11 Send links to your phone
+
+Found something to read later, or want a link on your phone? Hover over an answer and click **Send to phone**. Tootsy puts the answer's links into Chrome's **Reading List**, which syncs to Chrome on your phone: open Chrome there and go to **Bookmarks → Reading list**. If the answer has no links, it sends the page you're on.
+
+**Watch alerts on your phone:** turn on **Send watch alerts to my phone** under Settings → Scheduled prompts. When a [watched page](#253-watch-a-page-for-changes) changes, its link goes into your Reading List titled with the change, for example *"Tootsy · Zenith price: $79 (was $89)"*, so you see it even when you're away from the computer.
+
+- Chrome asks once for permission to use the Reading List, the first time you use either.
+- Only links are sent, never your chat. They travel through your own Chrome sync, not through Tootsy.
+- Nothing arriving? In Chrome, check that sync includes Reading list: Settings → You and Google → Sync → Manage what you sync. It needs Chrome 120 or later.
+- Sending a link that's already in the list marks it unread again, so it shows up as new.
+
 ### 2.6 Talk to Tootsy
 
 - **Open things by name.** Type or say "open Payroll" or "run Speed report", and Tootsy finds the matching tile in My apps.
@@ -996,6 +1008,7 @@ Chrome and Edge let IT configure an extension from the admin console. With Toots
 - **Turn off hands-free runs** (automation mode, hands-free tiles and scheduled background runs).
 - **Harden Tootsy for your security baseline**: set the [security hardening](#2101-security-hardening) switches, for example `secReadOnlyBackground: true`, `secChatRetentionDays: 30` and `secMaxSteps: 40`, and lock them.
 - **Require privacy masking**: set `redactCloud` to `true` (and a company word list in `redactTerms`) and lock both, so personal data and client names never reach a cloud AI.
+- **Add company data rules**: your own patterns, such as project codes or employee IDs, that are masked or block the message before anything is sent to an AI. See [Company data rules](#company-data-rules) below.
 
 <p align="center">
   <img src="images/company-apps-policy.png" alt="My apps with a locked Acme apps section, a subscribed Team tools section and the user's own apps" width="280">
@@ -1045,11 +1058,41 @@ On **Windows** you can set the same keys in the registry under `HKLM\Software\Po
 | `lockedSettings` | Settings from `settings` that always apply and can't be changed: `endpoint`, `apiKey`, `selectedModel`, `provider`, `contextWindow`, `customInstructions`, `protectedSites`, `askSites`, `trustedSites`, `siteGuard`, `pageGuard`, `automationMode`, `toolRouting`, `enableHistory`, `enableDevtools`, `searchEngine`, `emailClient`, `sessionPerTab`, `voiceAutoSend`, `embedModel`, `uiLanguage`, `redactCloud`, `redactTerms`, `suggestChips`, and the security hardening switches `secPageScan`, `secScanAI`, `secScanModel`, `secBlockImages`, `secStripHidden`, `secOutboundGuard`, `secScanFiles`, `secConfirmMemory`, `secMaxSteps`, `secSubsSafe`, `secBackupNoKeys`, `secReadOnlyBackground`, `secLogNoValues`, `secChatRetentionDays`, `secNoReadProtected`, `secRequireSources`. |
 | `allowedEndpoints` | AI servers Tootsy may use, by host name. A request to anything else is refused with a clear message. |
 | `allowHandsFree` | `false` turns off automation mode, hands-free tiles and scheduled background runs. |
+| `dlpRules` | Company data rules: patterns to mask or block before anything is sent to an AI. See [Company data rules](#company-data-rules). |
+| `dlpMessage` | Extra text people see when a rule blocks a message, such as where to go instead. |
 | `allowDestinations` | `false`: tiles can't send their answers to Slack, Teams, Google Sheets or webhooks (Settings → Destinations is off). |
 | `allowedDestinations` | A list of sites, such as `hooks.slack.com` or `acme.example` (subdomains included). Destinations anywhere else are refused. |
 | `allowRemoteRuns` | `false`: this computer never runs tiles started or scheduled from the user's other computers (Settings → Other computers is locked off, and schedules already here pause). |
 
 Changes take effect within seconds of Chrome receiving the policy. Users with the extension open see the locked sections update in place.
+
+#### Company data rules
+
+`dlpRules` adds your own patterns to privacy masking. Each rule either **masks** what it matches (the AI sees a placeholder such as `[PROJECT_CODE_1]` and the real value is put back in the answer) or **blocks** the message, so nothing is sent:
+
+```json
+"dlpRules": { "Value": [
+  { "name": "Project code", "pattern": "PRJ-\\d{5}", "action": "block" },
+  { "name": "Employee ID", "pattern": "\\bE-\\d{5}\\b", "action": "mask" },
+  { "name": "Customer number", "pattern": "CUST\\d{6}", "action": "mask", "scope": "all", "ignoreCase": true }
+] },
+"dlpMessage": { "Value": "Remove it, or switch to Acme’s own AI in settings." }
+```
+
+- **`name`** is what people see ("1 Employee ID") and what the action log records. The matched text is never logged.
+- **`pattern`** is a JavaScript regular expression, up to 200 characters. A pattern that could freeze the browser is refused: one that repeats a group which itself repeats, such as `(a+)+`, or that refers back to an earlier group. So is one that matches empty text. A refused rule shows as *Ignored* in Settings, with the reason, and goes to the action log.
+- **`action`**: `mask` or `block`. A blocked message says what it contained and adds your `dlpMessage`.
+- **`scope`**: `cloud` (the default) checks everything sent to a cloud AI. `all` also covers an AI on the user's computer or network, and answers sent to [Destinations](#259-send-a-tiles-answer-to-slack-teams-or-a-sheet).
+- **What's checked:** the user's messages, page content, files, tool results and earlier messages, just like privacy masking. Scheduled and remote runs follow the same rules, and so do the AI's yes-or-no check in a smart chain and the second opinion on a flagged page.
+- Rules apply even when the user has privacy masking off. With it on, both apply.
+
+<p align="center">
+  <img src="images/data-rules-chat.png" alt="A message with a project code is not sent, with the reason and the company’s text; a message with an employee ID is sent with the ID masked, and the answer shows it again" width="280">
+  &nbsp;
+  <img src="images/data-rules-settings.png" alt="Settings, Security hardening, Set by your organization: Project code Blocked, Employee ID Masked, Customer number everywhere Masked, and an Ignored rule with its reason" width="320">
+</p>
+
+People see the rules in Settings → **Security hardening** → *Set by your organization*.
 
 ### 3.5 Shared app lists
 
@@ -1075,6 +1118,7 @@ This suits teams, schools and clubs: one person maintains the file, and everyone
 | Long pages get cut off (Ollama) | Use `http://localhost:11434` rather than `.../v1`, and leave **Context window** on Auto. |
 | "Cannot access this page" | Chrome doesn't let extensions read its own pages (`chrome://…`) or the Web Store. Try on a normal website. |
 | The microphone doesn't work | Click the mic again. Tootsy opens a small tab where Chrome asks for microphone access. Allow it, then return to the panel. |
+| A message says *Not sent* and names a company data rule | Your organization doesn't allow that kind of data to go to this AI. Remove it from the message (or from the page or file you asked about), or use the AI your organization suggests. Settings → **Security hardening** lists the rules. |
 | A chain step was skipped when it shouldn't be | The chat says why. For *a number below/above*, Tootsy uses the **first** number in the answer before; ask that step's tile to start its answer with the number. For *the AI says yes to*, make the question one a yes or no answers. |
 | History has no chart, or misses some runs | The chart needs **Track a number** (⋯ → Edit…), and the word must come right before the number in the answer, such as *Score 62*. Ask for it in the instruction (“start with Score: and the number”). A run on another computer is kept in that computer's history. |
 | A tile’s answer didn’t arrive in Slack, Teams or a sheet | Settings → **Destinations** shows why next to each one; tap **Send test**. A 404 usually means the webhook or workflow was deleted: make a new one and paste its address. For a sheet, check the script is deployed as a web app with access for *Anyone*. |
