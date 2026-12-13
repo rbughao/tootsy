@@ -1008,6 +1008,7 @@ Chrome and Edge let IT configure an extension from the admin console. With Toots
 - **Turn off hands-free runs** (automation mode, hands-free tiles and scheduled background runs).
 - **Harden Tootsy for your security baseline**: set the [security hardening](#2101-security-hardening) switches, for example `secReadOnlyBackground: true`, `secChatRetentionDays: 30` and `secMaxSteps: 40`, and lock them.
 - **Require privacy masking**: set `redactCloud` to `true` (and a company word list in `redactTerms`) and lock both, so personal data and client names never reach a cloud AI.
+- **Sign your company app list** so a list changed or swapped on the way is refused. See [Signed company app lists](#signed-company-app-lists) below.
 - **Add company data rules**: your own patterns, such as project codes or employee IDs, that are masked or block the message before anything is sent to an AI. See [Company data rules](#company-data-rules) below.
 
 <p align="center">
@@ -1058,6 +1059,8 @@ On **Windows** you can set the same keys in the registry under `HKLM\Software\Po
 | `lockedSettings` | Settings from `settings` that always apply and can't be changed: `endpoint`, `apiKey`, `selectedModel`, `provider`, `contextWindow`, `customInstructions`, `protectedSites`, `askSites`, `trustedSites`, `siteGuard`, `pageGuard`, `automationMode`, `toolRouting`, `enableHistory`, `enableDevtools`, `searchEngine`, `emailClient`, `sessionPerTab`, `voiceAutoSend`, `embedModel`, `uiLanguage`, `redactCloud`, `redactTerms`, `suggestChips`, and the security hardening switches `secPageScan`, `secScanAI`, `secScanModel`, `secBlockImages`, `secStripHidden`, `secOutboundGuard`, `secScanFiles`, `secConfirmMemory`, `secMaxSteps`, `secSubsSafe`, `secBackupNoKeys`, `secReadOnlyBackground`, `secLogNoValues`, `secChatRetentionDays`, `secNoReadProtected`, `secRequireSources`. |
 | `allowedEndpoints` | AI servers Tootsy may use, by host name. A request to anything else is refused with a clear message. |
 | `allowHandsFree` | `false` turns off automation mode, hands-free tiles and scheduled background runs. |
+| `appListKeys` | Public keys (from the signing page) for the list at `appsUrl`. A list signed with another key, or changed after signing, is refused and the last good copy stays. Up to five. See [Signed company app lists](#signed-company-app-lists). |
+| `requireSignedAppLists` | `true`: an unsigned list at `appsUrl` is refused too. |
 | `dlpRules` | Company data rules: patterns to mask or block before anything is sent to an AI. See [Company data rules](#company-data-rules). |
 | `dlpMessage` | Extra text people see when a rule blocks a message, such as where to go instead. |
 | `allowDestinations` | `false`: tiles can't send their answers to Slack, Teams, Google Sheets or webhooks (Settings → Destinations is off). |
@@ -1094,6 +1097,38 @@ Changes take effect within seconds of Chrome receiving the policy. Users with th
 
 People see the rules in Settings → **Security hardening** → *Set by your organization*.
 
+#### Signed company app lists
+
+If your company list lives at an address (`appsUrl`), sign it, so a list that was changed or swapped on the server or on the way is refused. Tootsy keeps showing the last good copy.
+
+**1. Create a key, once.** In Tootsy, open My apps → **⋯** → **✍ For IT: sign a company list…**. It opens Tootsy's signing page in a tab. Tap **Create a key pair**: your private key downloads as a file (keep it like a password; Tootsy doesn't keep a copy), and the page shows the policy to add:
+
+```json
+"appListKeys": { "Value": ["MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE…"] },
+"requireSignedAppLists": { "Value": true }
+```
+
+**2. Sign the list each time you change it.** Export it from My apps (**⋯ → Export for Tootsy (.json)**), choose it and your private key file on the signing page, and tap **Sign and download**. Upload the `.signed.json` file to the address in `appsUrl`, in place of the old one. **Check a signed list** on the same page tells you whether Tootsy will accept a file.
+
+<p align="center">
+  <img src="images/signed-signer.png" alt="The signing page: Create your signing key with the public key and the policy to paste; Sign your list with the app list and private key chosen and Saved acme-apps.signed.json; What Tootsy does with it" width="520">
+</p>
+
+**What Tootsy does.** Every time it fetches the list (twice a day, and when the policy changes) it checks the signature against `appListKeys`:
+- A list signed with one of your keys is used.
+- A list that was **changed after it was signed**, or signed with a key that isn't in the policy, is refused. The last good copy stays, the company section says so, and the refusal goes to the action log.
+- An **unsigned** list is refused when `requireSignedAppLists` is `true`; without it, unsigned lists are still accepted, so you can switch over gradually. A bookmarks `.html` list can't be signed, so it's refused when signatures are required.
+
+<p align="center">
+  <img src="images/signed-warning.png" alt="My apps: the Acme apps section with a warning that the list's signature didn't match, so the last good copy from Friday is shown" width="300">
+  &nbsp;
+  <img src="images/signed-settings.png" alt="Settings, Set by your organization: Signed app lists, only signed company lists are accepted, Acme apps signature OK" width="320">
+</p>
+
+- **Changing keys:** list the new public key next to the old one (up to five), sign with the new key, then remove the old key.
+- **Only the company list is checked.** Apps pushed directly in policy (`apps`) are already trusted, and lists people subscribe to themselves aren't held to your keys.
+- **The signature** is ECDSA P-256 (SHA-256) over the file's content with its keys in a fixed order, so reformatting the file on a server doesn't break it, but changing any tile does. Everything on the signing page happens on that computer: keys and lists are never uploaded.
+
 ### 3.5 Shared app lists
 
 You don't need an admin console to share apps. Publish a Tootsy apps file (My apps ⋯ → **Export for Tootsy (.json)**) anywhere people can reach it: an intranet page, a shared drive with a web link, or a GitHub file. Then anyone can follow it:
@@ -1118,6 +1153,7 @@ This suits teams, schools and clubs: one person maintains the file, and everyone
 | Long pages get cut off (Ollama) | Use `http://localhost:11434` rather than `.../v1`, and leave **Context window** on Auto. |
 | "Cannot access this page" | Chrome doesn't let extensions read its own pages (`chrome://…`) or the Web Store. Try on a normal website. |
 | The microphone doesn't work | Click the mic again. Tootsy opens a small tab where Chrome asks for microphone access. Allow it, then return to the panel. |
+| The company apps section says the list's signature didn't match | The list at `appsUrl` was changed after it was signed, or signed with a key that isn't in `appListKeys`. Sign the current list again on the signing page and upload it; **Check a signed list** there confirms it before you upload. Until then people see the last good copy. |
 | A message says *Not sent* and names a company data rule | Your organization doesn't allow that kind of data to go to this AI. Remove it from the message (or from the page or file you asked about), or use the AI your organization suggests. Settings → **Security hardening** lists the rules. |
 | A chain step was skipped when it shouldn't be | The chat says why. For *a number below/above*, Tootsy uses the **first** number in the answer before; ask that step's tile to start its answer with the number. For *the AI says yes to*, make the question one a yes or no answers. |
 | History has no chart, or misses some runs | The chart needs **Track a number** (⋯ → Edit…), and the word must come right before the number in the answer, such as *Score 62*. Ask for it in the instruction (“start with Score: and the number”). A run on another computer is kept in that computer's history. |
@@ -1162,6 +1198,8 @@ Chrome shows these when you install Tootsy. Here is what each one is for.
 | Context menus | The right-click "Ask Tootsy" entries |
 | Alarms, notifications | Scheduled prompts and the notification when one finishes |
 | History (optional) | Asked for only if you turn on history search |
+| Reading List (optional) | Asked for the first time you use **Send to phone** |
+| Clipboard (read, optional) | Asked for the first time a prompt tile uses the **Clipboard** blank |
 
 ---
 
