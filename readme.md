@@ -1008,6 +1008,7 @@ Chrome and Edge let IT configure an extension from the admin console. With Toots
 - **Turn off hands-free runs** (automation mode, hands-free tiles and scheduled background runs).
 - **Harden Tootsy for your security baseline**: set the [security hardening](#2101-security-hardening) switches, for example `secReadOnlyBackground: true`, `secChatRetentionDays: 30` and `secMaxSteps: 40`, and lock them.
 - **Require privacy masking**: set `redactCloud` to `true` (and a company word list in `redactTerms`) and lock both, so personal data and client names never reach a cloud AI.
+- **Send the action log to your log system** (Splunk, or any log tool through a webhook). See [Compliance export](#compliance-export) below.
 - **Sign your company app list** so a list changed or swapped on the way is refused. See [Signed company app lists](#signed-company-app-lists) below.
 - **Add company data rules**: your own patterns, such as project codes or employee IDs, that are masked or block the message before anything is sent to an AI. See [Company data rules](#company-data-rules) below.
 
@@ -1059,6 +1060,8 @@ On **Windows** you can set the same keys in the registry under `HKLM\Software\Po
 | `lockedSettings` | Settings from `settings` that always apply and can't be changed: `endpoint`, `apiKey`, `selectedModel`, `provider`, `contextWindow`, `customInstructions`, `protectedSites`, `askSites`, `trustedSites`, `siteGuard`, `pageGuard`, `automationMode`, `toolRouting`, `enableHistory`, `enableDevtools`, `searchEngine`, `emailClient`, `sessionPerTab`, `voiceAutoSend`, `embedModel`, `uiLanguage`, `redactCloud`, `redactTerms`, `suggestChips`, and the security hardening switches `secPageScan`, `secScanAI`, `secScanModel`, `secBlockImages`, `secStripHidden`, `secOutboundGuard`, `secScanFiles`, `secConfirmMemory`, `secMaxSteps`, `secSubsSafe`, `secBackupNoKeys`, `secReadOnlyBackground`, `secLogNoValues`, `secChatRetentionDays`, `secNoReadProtected`, `secRequireSources`. |
 | `allowedEndpoints` | AI servers Tootsy may use, by host name. A request to anything else is refused with a clear message. |
 | `allowHandsFree` | `false` turns off automation mode, hands-free tiles and scheduled background runs. |
+| `auditExport` | Send the action log to your log system: `url` (https), `format` (`json` or `splunk-hec`), `headers`, `every` (minutes, 5 or more), `detail` (`host` or `full`). See [Compliance export](#compliance-export). |
+| `deviceLabel` | This computer's name in exported entries, such as its asset tag. |
 | `appListKeys` | Public keys (from the signing page) for the list at `appsUrl`. A list signed with another key, or changed after signing, is refused and the last good copy stays. Up to five. See [Signed company app lists](#signed-company-app-lists). |
 | `requireSignedAppLists` | `true`: an unsigned list at `appsUrl` is refused too. |
 | `dlpRules` | Company data rules: patterns to mask or block before anything is sent to an AI. See [Company data rules](#company-data-rules). |
@@ -1129,6 +1132,36 @@ If your company list lives at an address (`appsUrl`), sign it, so a list that wa
 - **Only the company list is checked.** Apps pushed directly in policy (`apps`) are already trusted, and lists people subscribe to themselves aren't held to your keys.
 - **The signature** is ECDSA P-256 (SHA-256) over the file's content with its keys in a fixed order, so reformatting the file on a server doesn't break it, but changing any tile does. Everything on the signing page happens on that computer: keys and lists are never uploaded.
 
+#### Compliance export
+
+`auditExport` sends Tootsy's action log to your own log system on a schedule: what Tootsy did, on which site, whether it worked, and why not when Tootsy itself stopped it.
+
+```json
+"auditExport": { "Value": {
+  "url": "https://logs.acme.example:8088/services/collector/event",
+  "format": "splunk-hec",
+  "headers": { "Authorization": "Splunk 2b7c…" },
+  "every": 15
+} },
+"deviceLabel": { "Value": "LAP-0042" }
+```
+
+- **`format`**: `splunk-hec` posts Splunk HTTP Event Collector events (`sourcetype: tootsy:action`). `json` posts `{ "source": "Tootsy", "version", "sent", "events": [...] }` to any HTTPS address, for example a Logic App in front of Sentinel, or Elastic.
+- **`headers`**: up to ten, such as the token your log system needs. Tootsy's own headers can't be replaced, and browser cookies are never sent.
+- **`every`**: minutes between sends, 5 or more (default 15). **`deviceLabel`** names the computer, such as its asset tag; without it, the name under Settings → Other computers is used.
+- **`detail`**: `host` (the default) reports the site as `crm.acme.example`; `full` adds the path, never the query or anything after `#`. With **Hide typed values in the action log** on (Security hardening), it's always the host.
+
+**Each entry** has the time, the computer, the action (such as `navigate`, `type_text`, `send_result`, `remote_run`, `data_rule`, `app_list_refused`), the site, whether it worked, and a short reason when Tootsy stopped it (*declined*, *protected site*, *page guard*, *company data rule*, *read-only background run*). It can also name the tile, the data rule or the computer that asked. Runs in the background are marked. **It never carries page content, prompts, answers, what was typed or the AI's tool arguments**; a tool's own error message is reported only as *failed*, since it could quote a page.
+
+- **Nothing is lost while the log server is down.** Entries wait in their own queue, which outlives the 500-entry action log, and go in batches of 200. After a failure Tootsy waits before trying again (15 minutes, then 30, up to six hours). If more than 5,000 are waiting, the oldest are dropped, and the next batch says how many (`export_dropped`).
+- **Only from when it's turned on.** Earlier entries in the action log aren't sent. Removing `auditExport` stops the export and deletes what was waiting.
+
+<p align="center">
+  <img src="images/compliance-settings.png" alt="Settings, Set by your organization: Compliance export to a log server every 15 minutes, Last sent, 0 waiting, and what it sends" width="320">
+</p>
+
+People see where the log goes and how the last send went in Settings → **Security hardening** → *Set by your organization*.
+
 ### 3.5 Shared app lists
 
 You don't need an admin console to share apps. Publish a Tootsy apps file (My apps ⋯ → **Export for Tootsy (.json)**) anywhere people can reach it: an intranet page, a shared drive with a web link, or a GitHub file. Then anyone can follow it:
@@ -1153,6 +1186,7 @@ This suits teams, schools and clubs: one person maintains the file, and everyone
 | Long pages get cut off (Ollama) | Use `http://localhost:11434` rather than `.../v1`, and leave **Context window** on Auto. |
 | "Cannot access this page" | Chrome doesn't let extensions read its own pages (`chrome://…`) or the Web Store. Try on a normal website. |
 | The microphone doesn't work | Click the mic again. Tootsy opens a small tab where Chrome asks for microphone access. Allow it, then return to the panel. |
+| Settings shows *Couldn't send* under Compliance export | The log server refused or didn't answer. Check the address and the token in `auditExport.headers`; a 401 or 403 usually means the token. Entries keep waiting and go out once it works (up to 5,000). |
 | The company apps section says the list's signature didn't match | The list at `appsUrl` was changed after it was signed, or signed with a key that isn't in `appListKeys`. Sign the current list again on the signing page and upload it; **Check a signed list** there confirms it before you upload. Until then people see the last good copy. |
 | A message says *Not sent* and names a company data rule | Your organization doesn't allow that kind of data to go to this AI. Remove it from the message (or from the page or file you asked about), or use the AI your organization suggests. Settings → **Security hardening** lists the rules. |
 | A chain step was skipped when it shouldn't be | The chat says why. For *a number below/above*, Tootsy uses the **first** number in the answer before; ask that step's tile to start its answer with the number. For *the AI says yes to*, make the question one a yes or no answers. |
@@ -1177,6 +1211,7 @@ This suits teams, schools and clubs: one person maintains the file, and everyone
 - Settings, chats, notes, files and the action log are stored in your browser profile. Settings → Security hardening can delete old chats for you and leaves API keys out of backups by default.
 - An app list you subscribe to (or your organization sets) is fetched from that address with your normal sign-in, the same way your browser would open it.
 - Email drafts open in the mail service you chose; the draft's text travels in the link to that service. **Sync across computers**, if you turn it on, copies only your My apps list (names, links, prompts, folders; no images) through your own Chrome sync.
+- **Compliance export**, if your organization turns it on, sends the action log to its own log system: what Tootsy did, on which site and whether it worked, never page content, prompts, answers or what you type. Settings → Security hardening shows it.
 - **Run history** stays on this computer: each prompt tile run's time, result, tracked number and the first 2,000 characters of its answer, for 180 days. Nothing is synced or sent.
 - **Destinations**, if you add one, get a tile's answer after each run: the Slack or Teams channel, Google Sheet or webhook address you chose, and nothing else. Tootsy never sends there on its own.
 - **Your other computers**, if you run or schedule a tile on one, get the request through your own Chrome sync, not through Tootsy. It holds the tile's id and name, your answers to its questions, the page address and times you chose, and the computer names. A short summary of the result comes back the same way. The instructions and the full result stay on each computer.
